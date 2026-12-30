@@ -10,7 +10,7 @@ from huggingface_hub import hf_hub_download
 # MODEL CONFIGURATION
 # ==============================
 
-HF_REPO_ID = "YOUR_USERNAME/YOUR_MODEL_REPO"
+HF_REPO_ID = "itsdev8279/Cat_Dog_Classifier_CNN"
 MODEL_FILENAME = "cat_dog_model.keras"
 
 IMAGE_SIZE = (256, 256)
