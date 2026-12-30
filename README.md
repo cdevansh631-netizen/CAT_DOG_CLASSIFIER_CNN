@@ -1,401 +1,161 @@
+<div align="center">
 
-import os
+# 🐾 PawScout
 
-os.environ["KERAS_BACKEND"] = "tensorflow"
+### Is it a cat, a dog, or neither? Let’s find out.
 
-import numpy as np
-import streamlit as st
-import keras
+Upload a photo or use your camera and let PawScout’s CNN classifier take a look.
 
-from PIL import Image, ImageOps
-from huggingface_hub import hf_hub_download
+<a href="https://cattyclassifier.streamlit.app/"><strong>🐱 Try PawScout Live 🐶</strong></a>
 
+<br><br>
 
-# ---------------- CONFIGURATION ----------------
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://cattyclassifier.streamlit.app/)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.21-FF6F00?logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
 
-HF_REPO_ID = "itsdev8279/Cat_Dog_Classifier_CNN"
-MODEL_FILENAME = "cat_dog_model.keras"
+</div>
 
-IMAGE_SIZE = (256, 256)
-CLASS_NAMES = ("Cat", "Dog")
-NEITHER_THRESHOLD = 0.80
+---
 
+## 🧭 Explore
 
-st.set_page_config(
-    page_title="PawScout | Cat & Dog Classifier",
-    page_icon="🐾",
-    layout="wide",
-)
+[✨ What it does](#-what-it-does) · [🎮 Try it](#-try-it) · [🧠 How it works](#-how-it-works) · [💻 Run locally](#-run-locally) · [❓ FAQ](#-faq)
 
+## ✨ What It Does
 
-# ---------------- KERAS COMPATIBILITY ----------------
+- 🖼️ **Choose your photo:** upload a JPG, JPEG, PNG, or WebP image.
+- 📸 **Or take one:** capture an image with your webcam or phone camera.
+- 🐱 **See the cat score** and 🐶 **the dog score** side by side.
+- 🤔 **Get an honest result:** if the model is less than 80% confident, it says **Neither**.
+- ⚡ **Skip repeat loading:** Streamlit caches the model after it loads.
 
-class CompatibleGlorotUniform(keras.initializers.GlorotUniform):
+## 🎮 Try It
 
-    def __init__(
-        self,
-        seed=None,
-        input_axes=None,
-        output_axes=None,
-        **kwargs
-    ):
-        super().__init__(seed=seed, **kwargs)
+1. Open **[PawScout](https://cattyclassifier.streamlit.app/)**.
+2. Choose an image to upload or switch to camera capture.
+3. Pick a clear cat or dog photo and see the prediction and class probabilities.
 
+<details>
+<summary>💡 Tips for a better prediction</summary>
 
-# ---------------- LOAD MODEL ----------------
+- Use a clear, well-lit photo with one main subject.
+- Keep the cat or dog near the center of the image.
+- Avoid heavy filters, extreme crops, and photos of unrelated objects.
+- Remember: predictions are estimates and can be wrong.
 
-@st.cache_resource
-def load_model():
+</details>
 
-    model_path = hf_hub_download(
-        repo_id=HF_REPO_ID,
-        filename=MODEL_FILENAME
-    )
+## 🧠 How It Works
 
-    model = keras.models.load_model(
-        model_path,
-        compile=False,
-        custom_objects={
-            "GlorotUniform": CompatibleGlorotUniform,
-            "keras.initializers>GlorotUniform":
-                CompatibleGlorotUniform
-        }
-    )
+PawScout corrects image orientation when available, converts the image to RGB, resizes it to `256 × 256`, and scales pixel values to the `[0, 1]` range. The CNN returns a dog probability; the cat probability is calculated from it.
 
-    return model
+| Score | Meaning |
+| --- | --- |
+| Dog probability | The model's output |
+| Cat probability | `1 - dog probability` |
+| Cat or Dog | The higher probability is at least 80% |
+| Neither | The higher probability is below 80% |
 
+The binary class boundary is `0.5`: values at or above it favor Dog; values below it favor Cat. A prediction is only shown as Cat or Dog when the winning class also reaches the 80% confidence threshold.
 
-# ---------------- IMAGE PREPROCESSING ----------------
+<details>
+<summary>🔎 Model and hosting details</summary>
 
-def preprocess_image(image):
+- **Framework:** TensorFlow Keras
+- **Model file:** `cat_dog_model.keras`
+- **Model repository:** [itsdev8279/Cat_Dog_Classifier_CNN on Hugging Face](https://huggingface.co/itsdev8279/Cat_Dog_Classifier_CNN)
+- **Input dimensions:** `256 × 256 × 3`
+- **Model loading:** downloaded from Hugging Face and cached by Streamlit
 
-    image = ImageOps.exif_transpose(image)
+</details>
 
-    image = image.convert("RGB")
+## 💻 Run Locally
 
-    image = ImageOps.fit(
-        image,
-        IMAGE_SIZE,
-        method=Image.Resampling.LANCZOS
-    )
+### 1. Get the code
 
-    image_array = np.asarray(
-        image,
-        dtype=np.float32
-    )
+```bash
+git clone https://github.com/cdevansh631-netizen/CAT_DOG_CLASSIFIER_CNN.git
+cd CAT_DOG_CLASSIFIER_CNN
+```
 
-    image_array = image_array / 255.0
+### 2. Create and activate a virtual environment
 
-    image_array = np.expand_dims(
-        image_array,
-        axis=0
-    )
+**Windows (PowerShell):**
 
-    return image_array
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+```
 
+**macOS/Linux:**
 
-# ---------------- PREDICTION ----------------
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-def predict(image, model):
+### 3. Install dependencies and launch
 
-    processed_image = preprocess_image(image)
-
-    prediction = model.predict(
-        processed_image,
-        verbose=0
-    )
-
-    dog_probability = float(prediction[0][0])
-
-    dog_probability = np.clip(
-        dog_probability,
-        0.0,
-        1.0
-    )
-
-    cat_probability = 1.0 - dog_probability
-
-    probabilities = {
-        "Cat": float(cat_probability),
-        "Dog": float(dog_probability)
-    }
-
-    predicted_class = max(
-        probabilities,
-        key=probabilities.get
-    )
+```bash
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
 
-    confidence = probabilities[predicted_class]
+Open the local address printed in the terminal, usually [http://localhost:8501](http://localhost:8501). The model is downloaded from Hugging Face the first time the app starts.
 
-    if confidence < NEITHER_THRESHOLD:
-        predicted_class = "Neither"
+<details>
+<summary>📦 Main dependencies</summary>
 
-    return predicted_class, confidence, probabilities
-
-
-# ---------------- CUSTOM CSS ----------------
-
-st.markdown(
-    """
-    <style>
-    .stApp {
-        background: linear-gradient(135deg, #101827, #17243a);
-        color: white;
-    }
+Streamlit, TensorFlow, Keras, NumPy, Pillow, and `huggingface_hub`. See [`requirements.txt`](requirements.txt) for the complete dependency list and pinned versions.
 
-    .main-title {
-        text-align: center;
-        font-size: 48px;
-        font-weight: 800;
-        color: #ffffff;
-        margin-bottom: 5px;
-    }
+</details>
 
-    .subtitle {
-        text-align: center;
-        color: #b9c6d8;
-        font-size: 17px;
-        margin-bottom: 35px;
-    }
+## ❓ FAQ
 
-    .result-card {
-        background: #202e43;
-        border: 1px solid #34465f;
-        border-radius: 18px;
-        padding: 25px;
-        text-align: center;
-        margin-top: 15px;
-    }
+<details>
+<summary>The camera is not available. What should I do?</summary>
 
-    .result-label {
-        font-size: 32px;
-        font-weight: 800;
-        color: #ffffff;
-    }
+Allow camera access in your browser. On the hosted app, camera access requires a secure connection (HTTPS).
 
-    .confidence {
-        color: #a9bad0;
-        font-size: 16px;
-        margin-top: 8px;
-    }
+</details>
 
-    .stButton button {
-        width: 100%;
-        border-radius: 10px;
-        background-color: #4f8cff;
-        color: white;
-        border: none;
-        font-weight: bold;
-    }
+<details>
+<summary>Why does the first prediction take longer?</summary>
 
-    </style>
-    """,
-    unsafe_allow_html=True
-)
+The app needs to download and load the model the first time. Streamlit caches the loaded model to speed up later predictions.
 
+</details>
 
-# ---------------- SIDEBAR ----------------
+<details>
+<summary>Why did I get “Neither”?</summary>
 
-with st.sidebar:
+The model's top class probability was below the 80% confidence threshold. Try a clearer, closer photo with better lighting.
 
-    st.title("🐾 PawScout")
+</details>
 
-    st.write(
-        "An AI-powered Cat and Dog image classifier."
-    )
+<details>
+<summary>The model could not be downloaded. How can I fix it?</summary>
 
-    st.divider()
+Check your internet connection and confirm the [Hugging Face model repository](https://huggingface.co/itsdev8279/Cat_Dog_Classifier_CNN) is reachable.
 
-    st.subheader("About")
+</details>
 
-    st.write(
-        "Upload an image or use your camera "
-        "to classify whether it contains a cat or dog."
-    )
+## 🔒 Privacy
 
-    st.caption(
-        "Model: CNN | Input: 256 × 256"
-    )
+Images are processed by the running app and are not sent to a separate custom prediction API by this project. The app does download its model from Hugging Face. For the hosted demo, also review the hosting provider’s privacy practices and avoid uploading sensitive images.
 
-    st.caption(
-        "Classification threshold: 80%"
-    )
+## 🤝 Contribute
 
+Issues and pull requests are welcome. Fork the repository, create a focused branch, test your changes, and open a pull request.
 
-# ---------------- HEADER ----------------
+---
 
-st.markdown(
-    '<div class="main-title">🐾 PawScout</div>',
-    unsafe_allow_html=True
-)
+<div align="center">
 
-st.markdown(
-    '<div class="subtitle">'
-    'Discover whether your image contains a Cat or Dog'
-    '</div>',
-    unsafe_allow_html=True
-)
+**Ready to meet the model? [Try PawScout now →](https://cattyclassifier.streamlit.app/)**
 
+Made with ❤️ using Python, TensorFlow, and Streamlit
 
-# ---------------- LOAD MODEL ----------------
-
-try:
-
-    with st.spinner("Loading AI model..."):
-
-        model = load_model()
-
-except Exception as error:
-
-    st.error("Unable to load the AI model.")
-
-    st.exception(error)
-
-    st.stop()
-
-
-# ---------------- IMAGE INPUT ----------------
-
-input_method = st.radio(
-    "Choose image input method:",
-    ["Upload Image", "Use Camera"],
-    horizontal=True
-)
-
-image = None
-
-if input_method == "Upload Image":
-
-    uploaded_file = st.file_uploader(
-        "Upload a Cat or Dog image",
-        type=["jpg", "jpeg", "png"]
-    )
-
-    if uploaded_file is not None:
-
-        image = Image.open(uploaded_file)
-
-else:
-
-    camera_image = st.camera_input(
-        "Capture an image"
-    )
-
-    if camera_image is not None:
-
-        image = Image.open(camera_image)
-
-
-# ---------------- DISPLAY & PREDICT ----------------
-
-if image is not None:
-
-    st.divider()
-
-    col1, col2 = st.columns(
-        [1, 1],
-        gap="large"
-    )
-
-    with col1:
-
-        st.subheader("Uploaded Image")
-
-        st.image(
-            image,
-            use_container_width=True
-        )
-
-    with col2:
-
-        st.subheader("Prediction")
-
-        try:
-
-            predicted_class, confidence, probabilities = predict(
-                image,
-                model
-            )
-
-            st.markdown(
-                '<div class="result-card">',
-                unsafe_allow_html=True
-            )
-
-            if predicted_class == "Neither":
-
-                st.markdown(
-                    '<div class="result-label">🤔 Neither</div>',
-                    unsafe_allow_html=True
-                )
-
-                st.write(
-                    "The model is not confident enough "
-                    "to classify this image as a Cat or Dog."
-                )
-
-            elif predicted_class == "Cat":
-
-                st.markdown(
-                    '<div class="result-label">🐱 Cat</div>',
-                    unsafe_allow_html=True
-                )
-
-            else:
-
-                st.markdown(
-                    '<div class="result-label">🐶 Dog</div>',
-                    unsafe_allow_html=True
-                )
-
-            st.markdown(
-                f'<div class="confidence">'
-                f'Confidence: {confidence * 100:.2f}%'
-                f'</div>',
-                unsafe_allow_html=True
-            )
-
-            st.markdown(
-                '</div>',
-                unsafe_allow_html=True
-            )
-
-            st.write("### Class Probabilities")
-
-            st.write(
-                f"🐱 Cat: {probabilities['Cat'] * 100:.2f}%"
-            )
-
-            st.progress(
-                probabilities["Cat"]
-            )
-
-            st.write(
-                f"🐶 Dog: {probabilities['Dog'] * 100:.2f}%"
-            )
-
-            st.progress(
-                probabilities["Dog"]
-            )
-
-        except Exception as error:
-
-            st.error("Prediction failed.")
-
-            st.exception(error)
-
-
-# ---------------- FOOTER ----------------
-
-st.divider()
-
-st.markdown(
-    """
-    <div style="text-align:center; color:#9aabc0;">
-        Built with ❤️ using Python, TensorFlow and Streamlit
-        <br>
-        PawScout | Cat & Dog Classifier
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+</div>
